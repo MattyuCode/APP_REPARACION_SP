@@ -8,6 +8,7 @@ Ejecutar:   python reparaciones.py
 import os
 import sys
 from datetime import datetime
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from tkinter import filedialog, messagebox, ttk
 
@@ -28,6 +29,57 @@ NARANJA_OSCURO = "#C96500"
 BLANCO = "#FFFFFF"
 FONDO = "#F3F5F9"        # fondo general
 BORDE = "#D5DCE8"        # bordes suaves
+
+
+# ---------------------------------------------------------------------- Icono
+def ruta_icono():
+    """ico.ico junto al codigo (dev) o empaquetado en el exe (PyInstaller)."""
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", "") or Path(sys.executable).parent
+        return Path(base) / "ico.ico"
+    return Path(__file__).resolve().parent / "ico.ico"
+
+
+def poner_icono(ventana):
+    """Pone ico.ico en la barra de titulo y en la barra de tareas (Windows).
+
+    default= hace que las ventanas hijas (detalle, orden registrada) lo hereden.
+    iconbitmap solo arregla la barra de titulo: la barra de tareas de Windows
+    usa el icono del proceso (el de Python al ejecutar desde el IDE), por eso
+    ademas se fija el icono grande/chico de la ventana via Win32 y un ID propio
+    de aplicacion. Si el archivo falta o algo falla, la app sigue sin icono.
+    """
+    ruta = ruta_icono()
+    if not ruta.is_file():
+        return
+    try:
+        ventana.iconbitmap(default=str(ruta))
+        ventana.iconbitmap(str(ruta))
+    except Exception:
+        pass
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "SOLUCIONESPLUS.App.1")
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint,
+                                         ctypes.c_size_t, ctypes.c_void_p]
+        user32.SetClassLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int,
+                                             ctypes.c_void_p]
+        user32.SetClassLongPtrW.restype = ctypes.c_void_p
+        hwnd = ctypes.c_void_p(ventana.winfo_id())
+        # IMAGE_ICON=1, LR_LOADFROMFILE=0x10; ICON_SMALL=0, ICON_BIG=1 (WM_SETICON=0x80)
+        for tamano, mensaje, clase in ((32, 1, -14), (16, 0, -34)):
+            hicon = user32.LoadImageW(None, str(ruta), 1, tamano, tamano, 0x10)
+            if hicon:
+                user32.SendMessageW(hwnd, 0x80, mensaje, hicon)
+                user32.SetClassLongPtrW(hwnd, clase, hicon)  # GCLP_HICON / _SM
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------------- Montos
@@ -89,6 +141,7 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("SOLUCIONES PLUS - Equipos en reparación")
+        poner_icono(self)          # icono junto al titulo y en la barra de tareas
         self.geometry("1100x700")
         self.minsize(1000, 680)
 
@@ -408,6 +461,7 @@ class NumeroOrden(ctk.CTkToplevel):
     def __init__(self, app, numero, producto, cliente):
         super().__init__(app)
         self.title("Orden registrada")
+        poner_icono(self)
         self.resizable(False, False)
         self.transient(app)
 
@@ -451,6 +505,7 @@ class Detalle(ctk.CTkToplevel):
             return
 
         self.title(f"Editar orden {bd.numero_orden(orden_id)}")
+        poner_icono(self)
         self.geometry("660x660")
         ctk.CTkButton(self, text="Guardar cambios", command=self.actualizar).pack(
             side="bottom", pady=12)

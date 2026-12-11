@@ -1,0 +1,11 @@
+[mysql]
+host = localhost
+port = 3306
+user = root
+password = adminsp
+database = reparaciones_sp
+
+[fotos]
+; Relativo = carpeta "Fotos" junto al exe instalado (recomendado, portable)
+; Absoluto o de red = C:\ruta\Fotos  o  \\SERVIDOR\fotos_reparaciones
+carpeta = Fotos
