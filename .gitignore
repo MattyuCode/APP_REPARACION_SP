@@ -2,5 +2,4 @@
 /build/
 /dist/
 /installer/
-/config.ini
 __pycache__/
